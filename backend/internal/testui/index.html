@@ -298,14 +298,15 @@
 
       document.querySelector("#register-form").addEventListener("submit", async (event) => {
         event.preventDefault();
-        const form = new FormData(event.currentTarget);
+        const formElement = event.currentTarget;
+        const form = new FormData(formElement);
         try {
           const result = await request("/auth/register", {
             method: "POST",
             body: JSON.stringify(Object.fromEntries(form))
           });
           show({ message: "Compte créé. Connectez-vous.", response: result });
-          event.currentTarget.reset();
+          formElement.reset();
         } catch (error) {
           show(`Inscription impossible : ${error.message}`);
         }
@@ -313,7 +314,8 @@
 
       document.querySelector("#login-form").addEventListener("submit", async (event) => {
         event.preventDefault();
-        const form = new FormData(event.currentTarget);
+        const formElement = event.currentTarget;
+        const form = new FormData(formElement);
         try {
           disconnect();
           const result = await request("/auth/login", {
@@ -323,7 +325,7 @@
           token = result.token;
           userID = result.user?.id || "";
           setAuthControls(true);
-          event.currentTarget.reset();
+          formElement.reset();
           await loadRooms();
         } catch (error) {
           show(`Connexion impossible : ${error.message}`);
@@ -332,13 +334,14 @@
 
       document.querySelector("#room-form").addEventListener("submit", async (event) => {
         event.preventDefault();
-        const form = new FormData(event.currentTarget);
+        const formElement = event.currentTarget;
+        const form = new FormData(formElement);
         try {
           await request("/rooms", {
             method: "POST",
             body: JSON.stringify(Object.fromEntries(form))
           });
-          event.currentTarget.reset();
+          formElement.reset();
           await loadRooms();
         } catch (error) {
           show(`Création du salon impossible : ${error.message}`);
