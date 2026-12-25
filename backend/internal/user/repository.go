@@ -59,12 +59,27 @@ func (r *Repository) GetByID(ctx context.Context, id string) (domain.User, error
 	return toDomainUser(row), nil
 }
 
+func (r *Repository) SetAdminByLogin(ctx context.Context, login string, isAdmin bool) (string, error) {
+	row, err := r.queries.SetUserAdminByLogin(ctx, db.SetUserAdminByLoginParams{
+		Login:   login,
+		IsAdmin: isAdmin,
+	})
+	if err != nil {
+		if db.IsNotFound(err) {
+			return "", domain.NotFound("user not found")
+		}
+		return "", fmt.Errorf("update user admin status: %w", err)
+	}
+	return row.Username, nil
+}
+
 func toDomainUser(row db.User) domain.User {
 	return domain.User{
 		ID:           row.ID.String(),
 		Username:     row.Username,
 		Email:        row.Email,
 		PasswordHash: row.PasswordHash,
+		IsAdmin:      row.IsAdmin,
 		CreatedAt:    row.CreatedAt,
 	}
 }

@@ -14,7 +14,7 @@ import (
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (username, email, password_hash)
 VALUES ($1, $2, $3)
-RETURNING id, username, email, password_hash, created_at
+RETURNING id, username, email, password_hash, created_at, is_admin
 `
 
 type CreateUserParams struct {
@@ -32,12 +32,13 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.Email,
 		&i.PasswordHash,
 		&i.CreatedAt,
+		&i.IsAdmin,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, username, email, password_hash, created_at
+SELECT id, username, email, password_hash, created_at, is_admin
 FROM users
 WHERE id = $1
 `
@@ -51,12 +52,13 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.Email,
 		&i.PasswordHash,
 		&i.CreatedAt,
+		&i.IsAdmin,
 	)
 	return i, err
 }
 
 const getUserByLogin = `-- name: GetUserByLogin :one
-SELECT id, username, email, password_hash, created_at
+SELECT id, username, email, password_hash, created_at, is_admin
 FROM users
 WHERE username = $1 OR email = $1
 LIMIT 1
@@ -71,6 +73,38 @@ func (q *Queries) GetUserByLogin(ctx context.Context, username string) (User, er
 		&i.Email,
 		&i.PasswordHash,
 		&i.CreatedAt,
+		&i.IsAdmin,
 	)
+	return i, err
+}
+
+const setUserAdminByLogin = `-- name: SetUserAdminByLogin :one
+WITH target AS (
+    SELECT users.id
+    FROM users
+    WHERE users.username = $1 OR users.email = $1
+    LIMIT 1
+)
+UPDATE users AS updated_user
+SET is_admin = $2
+FROM target
+WHERE updated_user.id = target.id
+RETURNING updated_user.username, updated_user.is_admin
+`
+
+type SetUserAdminByLoginParams struct {
+	Login   string
+	IsAdmin bool
+}
+
+type SetUserAdminByLoginRow struct {
+	Username string
+	IsAdmin  bool
+}
+
+func (q *Queries) SetUserAdminByLogin(ctx context.Context, arg SetUserAdminByLoginParams) (SetUserAdminByLoginRow, error) {
+	row := q.db.QueryRow(ctx, setUserAdminByLogin, arg.Login, arg.IsAdmin)
+	var i SetUserAdminByLoginRow
+	err := row.Scan(&i.Username, &i.IsAdmin)
 	return i, err
 }

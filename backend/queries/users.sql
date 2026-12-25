@@ -13,3 +13,16 @@ LIMIT 1;
 SELECT *
 FROM users
 WHERE id = $1;
+
+-- name: SetUserAdminByLogin :one
+WITH target AS (
+    SELECT users.id
+    FROM users
+    WHERE users.username = sqlc.arg(login) OR users.email = sqlc.arg(login)
+    LIMIT 1
+)
+UPDATE users AS updated_user
+SET is_admin = sqlc.arg(is_admin)
+FROM target
+WHERE updated_user.id = target.id
+RETURNING updated_user.username, updated_user.is_admin;

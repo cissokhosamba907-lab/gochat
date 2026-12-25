@@ -93,8 +93,26 @@ func TestIntegrationWebSocketMessaging(t *testing.T) {
 		require.Equal(t, http.StatusCreated, status, string(body))
 	}
 
-	aliceToken, aliceID := login(t, server.URL, "alice@example.com", "password123")
-	bobToken, _ := login(t, server.URL, "bob@example.com", "password123")
+	queries := db.New(pool)
+	promoted, err := queries.SetUserAdminByLogin(ctx, db.SetUserAdminByLoginParams{
+		Login:   "alice@example.com",
+		IsAdmin: true,
+	})
+	require.NoError(t, err)
+	require.Equal(t, "alice", promoted.Username)
+	require.True(t, promoted.IsAdmin)
+
+	aliceToken, aliceID, aliceIsAdmin := login(t, server.URL, "alice@example.com", "password123")
+	bobToken, _, bobIsAdmin := login(t, server.URL, "bob@example.com", "password123")
+	require.True(t, aliceIsAdmin)
+	require.False(t, bobIsAdmin)
+
+	revoked, err := queries.SetUserAdminByLogin(ctx, db.SetUserAdminByLoginParams{
+		Login:   "alice",
+		IsAdmin: false,
+	})
+	require.NoError(t, err)
+	require.False(t, revoked.IsAdmin)
 
 	status, body := postJSON(t, server.URL+"/api/v1/rooms", map[string]string{"name": "general"}, aliceToken)
 	require.Equal(t, http.StatusCreated, status, string(body))
@@ -178,7 +196,7 @@ func postJSON(t *testing.T, url string, payload any, token string) (int, []byte)
 	return resp.StatusCode, responseBody
 }
 
-func login(t *testing.T, baseURL, email, password string) (string, string) {
+func login(t *testing.T, baseURL, email, password string) (string, string, bool) {
 	t.Helper()
 	status, body := postJSON(t, baseURL+"/api/v1/auth/login", map[string]string{
 		"email":    email,
@@ -188,13 +206,14 @@ func login(t *testing.T, baseURL, email, password string) (string, string) {
 	var result struct {
 		Token string `json:"token"`
 		User  struct {
-			ID string `json:"id"`
+			ID      string `json:"id"`
+			IsAdmin bool   `json:"is_admin"`
 		} `json:"user"`
 	}
 	require.NoError(t, json.Unmarshal(body, &result))
 	require.NotEmpty(t, result.Token)
 	require.NotEmpty(t, result.User.ID)
-	return result.Token, result.User.ID
+	return result.Token, result.User.ID, result.User.IsAdmin
 }
 
 func dialWS(t *testing.T, ctx context.Context, serverURL, roomID, token string) *websocket.Conn {

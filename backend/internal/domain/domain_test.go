@@ -37,12 +37,14 @@ func TestUserJSONOmitsPasswordHash(t *testing.T) {
 		Username:     "alice",
 		Email:        "alice@example.com",
 		PasswordHash: "super-secret-hash",
+		IsAdmin:      true,
 		CreatedAt:    time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
 	}
 
 	data, err := json.Marshal(user)
 	require.NoError(t, err)
 	assert.Contains(t, string(data), `"username":"alice"`)
+	assert.Contains(t, string(data), `"is_admin":true`)
 	assert.NotContains(t, string(data), "super-secret-hash")
 	assert.NotContains(t, string(data), "password")
 }

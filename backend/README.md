@@ -76,6 +76,24 @@ Les variables d'environnement sont lues via `caarlos0/env`. `godotenv` charge au
 
 Les migrations sont embarquées dans le binaire et appliquées automatiquement au démarrage de l'API (idempotent). `make migrate-up` permet aussi de les appliquer explicitement.
 
+## Administration
+
+Les comptes ont un champ `is_admin`, initialement `false`. Il n'existe pas de route publique pour modifier les rôles. Après avoir appliqué les migrations, utilisez la commande CLI depuis `backend/` pour promouvoir un compte identifié par son nom d'utilisateur ou son e-mail :
+
+```bash
+make migrate-up
+go run ./cmd/promote alice
+go run ./cmd/promote alice@example.com
+```
+
+Pour révoquer les droits administrateur :
+
+```bash
+go run ./cmd/promote --revoke alice
+```
+
+La commande lit `DATABASE_URL` depuis l'environnement ou `.env` et échoue si le compte n'existe pas. Le statut apparaît dans la réponse de connexion sous `user.is_admin`.
+
 ## Démarrage rapide
 
 ```bash
