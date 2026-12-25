@@ -65,7 +65,7 @@ Le paquet `internal/ws` repose sur un `Hub` qui possède une map `roomID -> *Roo
 
 ## Configuration
 
-Les variables d'environnement sont lues via `caarlos0/env`. Le fichier `.env.example` sert de modèle ; le `Makefile` charge automatiquement `.env` s'il existe.
+Les variables d'environnement sont lues via `caarlos0/env`. `godotenv` charge automatiquement `.env` depuis le répertoire courant, sans remplacer les variables déjà définies dans l'environnement. Le fichier `.env.example` sert de modèle.
 
 | Variable | Défaut | Description |
 | --- | --- | --- |
