@@ -111,7 +111,7 @@ make docker-down            # arrête et supprime les conteneurs
 
 ## API
 
-La page de test interactive est disponible à `http://localhost:8080/` (également `/test`). Elle permet de s'inscrire, se connecter, créer et lister des salons, consulter l'historique et échanger des messages WebSocket.
+La page de test interactive est disponible à `http://localhost:8080/` (également `/test`). Elle permet de s'inscrire, se connecter, créer et lister des salons, consulter l'historique et échanger des messages WebSocket. La documentation HTML de l'API est disponible sur `/docs` et le tableau de bord administrateur sur `/admin`.
 
 Base : `http://localhost:8080`. Les routes protégées attendent l'en-tête `Authorization: Bearer <token>`.
 
@@ -123,6 +123,7 @@ Base : `http://localhost:8080`. Les routes protégées attendent l'en-tête `Aut
 | `POST` | `/api/v1/rooms` | oui | `{"name"}` | `201` room créée |
 | `GET` | `/api/v1/rooms/{id}` | oui | — | `200` room |
 | `GET` | `/api/v1/rooms/{id}/messages` | oui | `?before=<RFC3339>&limit=<1-100>` | `200 {"messages":[...],"next_before":...}` |
+| `GET` | `/api/v1/admin/dashboard` | administrateur | — | `200` statistiques et listes récentes, `403` sans rôle admin |
 | `GET` | `/ws` | JWT en query ou header | `?room_id=<id>&token=<jwt>` | upgrade WebSocket |
 | `GET` | `/healthz` | non | — | `200 {"status":"ok"}` |
 

@@ -27,6 +27,8 @@ func TestHandlerServesAPITestPage(t *testing.T) {
 		"/auth/register",
 		"/auth/login",
 		"/ws",
+		"/docs",
+		"/admin",
 	} {
 		if !strings.Contains(recorder.Body.String(), content) {
 			t.Errorf("response body does not contain %q", content)

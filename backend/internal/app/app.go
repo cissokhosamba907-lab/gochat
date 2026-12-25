@@ -9,11 +9,13 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"exemple.com/internal/admin"
 	"exemple.com/internal/auth"
 	"exemple.com/internal/db"
 	"exemple.com/internal/httpx"
 	"exemple.com/internal/message"
 	mw "exemple.com/internal/middleware"
+	"exemple.com/internal/pages"
 	"exemple.com/internal/room"
 	"exemple.com/internal/testui"
 	"exemple.com/internal/user"
@@ -34,6 +36,14 @@ func New(pool *pgxpool.Pool, tokens *auth.TokenManager, logger *slog.Logger, cor
 	if err != nil {
 		return nil, fmt.Errorf("create API test page: %w", err)
 	}
+	adminPage, err := pages.NewAdminHandler()
+	if err != nil {
+		return nil, fmt.Errorf("create admin dashboard page: %w", err)
+	}
+	docsPage, err := pages.NewDocsHandler()
+	if err != nil {
+		return nil, fmt.Errorf("create API documentation page: %w", err)
+	}
 
 	queries := db.New(pool)
 
@@ -45,12 +55,15 @@ func New(pool *pgxpool.Pool, tokens *auth.TokenManager, logger *slog.Logger, cor
 
 	messageRepo := message.NewRepository(queries)
 	messageService := message.NewService(messageRepo, roomService)
+	adminRepo := admin.NewRepository(queries)
+	adminService := admin.NewService(adminRepo)
 
 	hub := ws.NewHub()
 
 	userHandler := user.NewHandler(userService)
 	roomHandler := room.NewHandler(roomService)
 	messageHandler := message.NewHandler(messageService)
+	adminHandler := admin.NewHandler(adminService)
 	wsHandler := ws.NewHandler(hub, tokens, roomService, messageService, logger)
 
 	router := chi.NewRouter()
@@ -65,6 +78,8 @@ func New(pool *pgxpool.Pool, tokens *auth.TokenManager, logger *slog.Logger, cor
 	})
 	router.Get("/", testPage.ServeHTTP)
 	router.Get("/test", testPage.ServeHTTP)
+	router.Get("/admin", adminPage.ServeHTTP)
+	router.Get("/docs", docsPage.ServeHTTP)
 
 	router.Route("/api/v1", func(r chi.Router) {
 		r.Route("/auth", func(r chi.Router) {
@@ -77,6 +92,10 @@ func New(pool *pgxpool.Pool, tokens *auth.TokenManager, logger *slog.Logger, cor
 			r.Get("/rooms", roomHandler.List)
 			r.Get("/rooms/{id}", roomHandler.Get)
 			r.Get("/rooms/{id}/messages", messageHandler.List)
+		})
+		r.Group(func(r chi.Router) {
+			r.Use(mw.Auth(tokens), mw.Admin(userService))
+			r.Get("/admin/dashboard", adminHandler.Dashboard)
 		})
 	})
 

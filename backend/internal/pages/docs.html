@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Title}}</title>
+  <style>
+    :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, sans-serif; color: #172033; background: #f3f6fb; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    header { padding: 22px max(20px, calc((100vw - 1060px) / 2)); color: white; background: linear-gradient(120deg, #172554, #2563eb); }
+    header nav { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+    header h1 { margin: 0; font-size: 1.4rem; }
+    header a { color: #dbeafe; }
+    main { width: min(1060px, calc(100% - 32px)); margin: 24px auto; }
+    section { margin-bottom: 18px; padding: 22px; border: 1px solid #e1e7f0; border-radius: 14px; background: white; box-shadow: 0 5px 18px #1e293b0a; }
+    h2 { margin: 0 0 14px; font-size: 1.1rem; }
+    h3 { margin: 18px 0 8px; font-size: .98rem; }
+    p, li { color: #475569; line-height: 1.6; }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { color: #1d4ed8; }
+    pre { overflow-x: auto; padding: 14px; border-radius: 9px; color: #dbeafe; background: #0f172a; font-size: .86rem; line-height: 1.55; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th, td { padding: 11px 9px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+    th { color: #64748b; font-size: .8rem; }
+    td { color: #475569; line-height: 1.5; }
+    td:first-child { white-space: nowrap; }
+    .scroll { overflow-x: auto; }
+    .badge { display: inline-block; padding: 2px 7px; border-radius: 5px; color: #1e40af; background: #eff6ff; font-size: .76rem; }
+    @media (max-width: 650px) { header nav { align-items: flex-start; flex-direction: column; } }
+  </style>
+</head>
+<body>
+  <header>
+    <nav><h1>GoChat · Documentation API</h1><a href="/admin">Administration</a></nav>
+  </header>
+  <main>
+    <section>
+      <h2>Conventions</h2>
+      <p>Base URL locale : <code>http://localhost:8080</code>. L’API HTTP utilise JSON en UTF-8. Les erreurs sont renvoyées sous la forme <code>{"error":"message"}</code>. Les routes protégées nécessitent un JWT valide dans l’en-tête <code>Authorization: Bearer &lt;token&gt;</code>.</p>
+      <p>Un compte est créé avec <code>is_admin: false</code>. Les droits administrateur sont attribués via <code>go run ./cmd/promote</code>, jamais par une route publique. La page de gestion est disponible à <a href="/admin">/admin</a>.</p>
+    </section>
+    <section>
+      <h2>Routes HTTP</h2>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Méthode</th><th>Route</th><th>Accès</th><th>Entrée</th><th>Réponse</th></tr></thead>
+          <tbody>
+            <tr><td><span class="badge">GET</span></td><td><code>/healthz</code></td><td>Public</td><td>Aucun</td><td><code>200 {"status":"ok"}</code></td></tr>
+            <tr><td><span class="badge">POST</span></td><td><code>/api/v1/auth/register</code></td><td>Public</td><td><code>{"username":"alice","email":"alice@example.com","password":"password123"}</code></td><td><code>201</code> avec le compte créé. Identifiant de 3 à 32 caractères (lettres, chiffres, underscore), mot de passe de 8 à 72 octets.</td></tr>
+            <tr><td><span class="badge">POST</span></td><td><code>/api/v1/auth/login</code></td><td>Public, limité à 5 tentatives/s/IP</td><td><code>{"identifier":"alice","password":"password123"}</code> (ou <code>username</code> / <code>email</code>)</td><td><code>200 {"token":"…","user":{…}}</code>. Le compte contient notamment <code>id</code>, <code>username</code>, <code>email</code> et <code>is_admin</code>.</td></tr>
+            <tr><td><span class="badge">GET</span></td><td><code>/api/v1/rooms</code></td><td>JWT</td><td>Aucun</td><td><code>200</code> tableau des salons, du plus récent au plus ancien.</td></tr>
+            <tr><td><span class="badge">POST</span></td><td><code>/api/v1/rooms</code></td><td>JWT</td><td><code>{"name":"general"}</code></td><td><code>201</code> avec le salon créé.</td></tr>
+            <tr><td><span class="badge">GET</span></td><td><code>/api/v1/rooms/{id}</code></td><td>JWT</td><td>UUID du salon dans le chemin</td><td><code>200</code> avec le salon, ou <code>404</code>.</td></tr>
+            <tr><td><span class="badge">GET</span></td><td><code>/api/v1/rooms/{id}/messages</code></td><td>JWT</td><td><code>?limit=50</code> (1–100) et curseur optionnel <code>&amp;before=&lt;RFC3339&gt;</code></td><td><code>200 {"messages":[…],"next_before":"…"}</code>. Les messages sont ordonnés du plus récent au plus ancien.</td></tr>
+            <tr><td><span class="badge">GET</span></td><td><code>/api/v1/admin/dashboard</code></td><td>JWT administrateur</td><td>Aucun</td><td><code>200</code> avec les compteurs et les 10 comptes/salons récents; <code>403</code> si le compte n’est pas administrateur.</td></tr>
+            <tr><td><span class="badge">GET</span></td><td><code>/ws?room_id=&lt;uuid&gt;</code></td><td>JWT en query <code>token</code> ou en en-tête</td><td>Connexion WebSocket au salon demandé</td><td>Flux WebSocket décrit ci-dessous.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section>
+      <h2>Authentification et salons</h2>
+      <h3>Créer un compte puis se connecter</h3>
+      <pre>curl -X POST http://localhost:8080/api/v1/auth/register \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"alice","email":"alice@example.com","password":"password123"}'
+
+curl -X POST http://localhost:8080/api/v1/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"alice@example.com","password":"password123"}'</pre>
+      <h3>Créer un salon et lire son historique</h3>
+      <pre>curl -X POST http://localhost:8080/api/v1/rooms \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"general"}'
+
+curl "http://localhost:8080/api/v1/rooms/$ROOM_ID/messages?limit=50" \
+  -H "Authorization: Bearer $TOKEN"</pre>
+    </section>
+    <section>
+      <h2>WebSocket</h2>
+      <p>Ouvrez <code>/ws</code> avec <code>room_id</code> et le JWT en query string (<code>token</code>) pour les clients navigateur, ou transmettez le JWT en en-tête <code>Authorization</code>. Exemple : <code>ws://localhost:8080/ws?room_id=&lt;uuid&gt;&amp;token=&lt;jwt&gt;</code>.</p>
+      <p>Le client envoie du texte brut ou un objet JSON <code>{"content":"Bonjour"}</code> (2 000 caractères maximum). Un message n’est diffusé qu’après son enregistrement en base.</p>
+      <h3>Événement message</h3>
+      <pre>{"type":"message","room_id":"…","user_id":"…","username":"alice","content":"Bonjour","created_at":"2026-01-01T12:00:00Z"}</pre>
+      <h3>Événements système</h3>
+      <p><code>user_joined</code> et <code>user_left</code> signalent l’arrivée ou le départ d’un utilisateur; <code>presence</code> contient la liste des participants connectés du salon; <code>error</code> signale une erreur de message.</p>
+    </section>
+  </main>
+</body>
+</html>

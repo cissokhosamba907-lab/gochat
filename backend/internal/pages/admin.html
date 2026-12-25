@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Title}}</title>
+  <style>
+    :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, sans-serif; color: #172033; background: #f3f6fb; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    header { padding: 22px max(20px, calc((100vw - 1120px) / 2)); color: white; background: linear-gradient(120deg, #172554, #2563eb); }
+    header nav { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+    header h1 { margin: 0; font-size: 1.4rem; }
+    header a { color: #dbeafe; }
+    main { width: min(1120px, calc(100% - 32px)); margin: 24px auto; }
+    section, .card { padding: 20px; border: 1px solid #e1e7f0; border-radius: 14px; background: white; box-shadow: 0 5px 18px #1e293b0a; }
+    h2 { margin: 0 0 16px; font-size: 1.05rem; }
+    .login { max-width: 440px; margin: 42px auto; }
+    label { display: block; margin: 12px 0 5px; color: #475569; font-size: .86rem; font-weight: 600; }
+    input, button { width: 100%; min-height: 42px; padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; }
+    button { margin-top: 14px; border: 0; color: white; background: #2563eb; font-weight: 700; cursor: pointer; }
+    button:hover { background: #1d4ed8; }
+    .topline { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 18px; }
+    .actions { display: flex; gap: 9px; }
+    .topline button { width: auto; margin: 0; padding-inline: 16px; }
+    button.secondary { border: 1px solid #bfdbfe; color: #1e40af; background: #eff6ff; }
+    button.secondary:hover { background: #dbeafe; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 18px; }
+    .card span { display: block; color: #64748b; font-size: .86rem; }
+    .card strong { display: block; margin-top: 8px; font-size: 1.8rem; }
+    .tables { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    .scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: .88rem; text-align: left; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+    th { color: #64748b; font-size: .78rem; }
+    td { overflow-wrap: anywhere; }
+    .notice { min-height: 1.4em; margin: 12px 0 0; color: #b91c1c; font-size: .9rem; }
+    .muted { color: #64748b; }
+    [hidden] { display: none !important; }
+    @media (max-width: 760px) { .tables { grid-template-columns: 1fr; } }
+    @media (max-width: 520px) { .stats { grid-template-columns: 1fr; } .topline { align-items: flex-start; } }
+  </style>
+</head>
+<body>
+  <header>
+    <nav>
+      <h1>GoChat · Administration</h1>
+      <a href="/docs">Documentation de l’API</a>
+    </nav>
+  </header>
+  <main>
+    <section class="login" id="login-panel">
+      <h2>Connexion administrateur</h2>
+      <p class="muted">Utilisez votre compte administrateur. Le jeton reste uniquement en mémoire dans cette page.</p>
+      <form id="login-form">
+        <label for="identifier">E-mail ou nom d’utilisateur</label>
+        <input id="identifier" name="identifier" autocomplete="username" required>
+        <label for="password">Mot de passe</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <button type="submit">Se connecter</button>
+      </form>
+      <p class="notice" id="notice" role="status" aria-live="polite"></p>
+    </section>
+    <section id="dashboard" hidden>
+      <div class="topline">
+        <div><h2>Vue d’ensemble</h2><span id="welcome" class="muted"></span></div>
+        <div class="actions">
+          <button id="refresh" class="secondary" type="button">Actualiser</button>
+          <button id="logout" type="button">Déconnexion</button>
+        </div>
+      </div>
+      <div class="stats" aria-label="Statistiques">
+        <div class="card"><span>Comptes</span><strong id="users-count">0</strong></div>
+        <div class="card"><span>Salons</span><strong id="rooms-count">0</strong></div>
+        <div class="card"><span>Messages</span><strong id="messages-count">0</strong></div>
+      </div>
+      <div class="tables">
+        <section>
+          <h2>Derniers comptes</h2>
+          <div class="scroll"><table><thead><tr><th>Utilisateur</th><th>E-mail</th><th>Inscription</th><th>Rôle</th></tr></thead><tbody id="users"></tbody></table></div>
+        </section>
+        <section>
+          <h2>Derniers salons</h2>
+          <div class="scroll"><table><thead><tr><th>Salon</th><th>Créé par</th><th>Création</th></tr></thead><tbody id="rooms"></tbody></table></div>
+        </section>
+      </div>
+      <p class="notice" id="dashboard-notice" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+  <script>
+    let token = "";
+    const loginPanel = document.querySelector("#login-panel");
+    const dashboard = document.querySelector("#dashboard");
+    const notice = document.querySelector("#notice");
+
+    async function request(path, options = {}) {
+      const headers = new Headers(options.headers);
+      if (options.body) headers.set("Content-Type", "application/json");
+      if (token) headers.set("Authorization", `Bearer ${token}`);
+      const response = await fetch(path, { ...options, headers });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || `Erreur HTTP ${response.status}`);
+      return result;
+    }
+
+    function addCell(row, value) {
+      const cell = document.createElement("td");
+      cell.textContent = value;
+      row.append(cell);
+    }
+
+    function displayDate(value) {
+      return new Date(value).toLocaleString();
+    }
+
+    function render(data) {
+      document.querySelector("#users-count").textContent = data.stats.users;
+      document.querySelector("#rooms-count").textContent = data.stats.rooms;
+      document.querySelector("#messages-count").textContent = data.stats.messages;
+      const users = document.querySelector("#users");
+      users.replaceChildren();
+      for (const user of data.recent_users) {
+        const row = document.createElement("tr");
+        addCell(row, user.username);
+        addCell(row, user.email);
+        addCell(row, displayDate(user.created_at));
+        addCell(row, user.is_admin ? "Administrateur" : "Utilisateur");
+        users.append(row);
+      }
+      const rooms = document.querySelector("#rooms");
+      rooms.replaceChildren();
+      for (const room of data.recent_rooms) {
+        const row = document.createElement("tr");
+        addCell(row, room.name);
+        addCell(row, room.created_by);
+        addCell(row, displayDate(room.created_at));
+        rooms.append(row);
+      }
+    }
+
+    document.querySelector("#login-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const formElement = event.currentTarget;
+      const form = new FormData(formElement);
+      notice.textContent = "";
+      try {
+        const result = await request("/api/v1/auth/login", {
+          method: "POST",
+          body: JSON.stringify(Object.fromEntries(form))
+        });
+        if (!result.user.is_admin) throw new Error("Ce compte ne possède pas les droits administrateur.");
+        token = result.token;
+        render(await request("/api/v1/admin/dashboard"));
+        document.querySelector("#welcome").textContent = `Connecté en tant que ${result.user.username}`;
+        document.querySelector("#dashboard-notice").textContent = "";
+        loginPanel.hidden = true;
+        dashboard.hidden = false;
+        formElement.reset();
+      } catch (error) {
+        token = "";
+        notice.textContent = error.message;
+      }
+    });
+
+    document.querySelector("#logout").addEventListener("click", () => {
+      token = "";
+      dashboard.hidden = true;
+      loginPanel.hidden = false;
+      notice.textContent = "";
+    });
+
+    document.querySelector("#refresh").addEventListener("click", async () => {
+      const dashboardNotice = document.querySelector("#dashboard-notice");
+      dashboardNotice.textContent = "";
+      try {
+        render(await request("/api/v1/admin/dashboard"));
+      } catch (error) {
+        dashboardNotice.textContent = error.message;
+      }
+    });
+  </script>
+</body>
+</html>
