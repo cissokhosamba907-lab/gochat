@@ -1,16 +1,16 @@
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:17-alpine
     environment:
-      POSTGRES_USER: gochat
-      POSTGRES_PASSWORD: gochat
-      POSTGRES_DB: gochat
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: 123456789
+      POSTGRES_DB: my_db_linix
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U gochat -d gochat"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d my_db_linix"]
       interval: 2s
       timeout: 3s
       retries: 15
@@ -20,7 +20,7 @@ services:
     environment:
       APP_ENV: production
       PORT: "8080"
-      DATABASE_URL: postgres://gochat:gochat@postgres:5432/gochat?sslmode=disable
+      DATABASE_URL: postgres://postgres:123456789@postgres:5432/my_db_linix?sslmode=disable
       JWT_SECRET: ${JWT_SECRET:-dev-secret-change-me}
     ports:
       - "8080:8080"
