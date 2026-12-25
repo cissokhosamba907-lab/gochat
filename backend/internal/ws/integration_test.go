@@ -77,13 +77,15 @@ func TestIntegrationWebSocketMessaging(t *testing.T) {
 	server := httptest.NewServer(application.Router)
 	t.Cleanup(server.Close)
 
-	pageResponse, err := http.Get(server.URL + "/")
-	require.NoError(t, err)
-	defer pageResponse.Body.Close()
-	require.Equal(t, http.StatusOK, pageResponse.StatusCode)
-	pageBody, err := io.ReadAll(pageResponse.Body)
-	require.NoError(t, err)
-	require.Contains(t, string(pageBody), "<title>GoChat API tester</title>")
+	for _, path := range []string{"/", "/test"} {
+		pageResponse, err := http.Get(server.URL + path)
+		require.NoError(t, err)
+		pageBody, readErr := io.ReadAll(pageResponse.Body)
+		pageResponse.Body.Close()
+		require.NoError(t, readErr)
+		require.Equal(t, http.StatusOK, pageResponse.StatusCode)
+		require.Contains(t, string(pageBody), "<title>GoChat API tester</title>")
+	}
 
 	for _, payload := range []map[string]string{
 		{"username": "alice", "email": "alice@example.com", "password": "password123"},
