@@ -60,7 +60,10 @@ func run() error {
 		return fmt.Errorf("create token manager: %w", err)
 	}
 
-	application := app.New(pool, tokens, logger, "*")
+	application, err := app.New(pool, tokens, logger, "*")
+	if err != nil {
+		return fmt.Errorf("create application: %w", err)
+	}
 
 	server := &http.Server{
 		Addr:              ":" + cfg.Port,

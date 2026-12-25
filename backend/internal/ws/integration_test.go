@@ -70,11 +70,20 @@ func TestIntegrationWebSocketMessaging(t *testing.T) {
 	tokens, err := auth.NewTokenManager("integration-test-secret", time.Hour)
 	require.NoError(t, err)
 
-	application := app.New(pool, tokens, logger, "*")
+	application, err := app.New(pool, tokens, logger, "*")
+	require.NoError(t, err)
 	t.Cleanup(application.Hub.Close)
 
 	server := httptest.NewServer(application.Router)
 	t.Cleanup(server.Close)
+
+	pageResponse, err := http.Get(server.URL + "/")
+	require.NoError(t, err)
+	defer pageResponse.Body.Close()
+	require.Equal(t, http.StatusOK, pageResponse.StatusCode)
+	pageBody, err := io.ReadAll(pageResponse.Body)
+	require.NoError(t, err)
+	require.Contains(t, string(pageBody), "<title>GoChat API tester</title>")
 
 	for _, payload := range []map[string]string{
 		{"username": "alice", "email": "alice@example.com", "password": "password123"},

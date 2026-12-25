@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Title}}</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #172033;
+      background: #f3f6fb;
+      font-synthesis: none;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    header {
+      padding: 24px max(24px, calc((100vw - 1120px) / 2));
+      color: white;
+      background: linear-gradient(120deg, #172554, #2563eb);
+    }
+    header h1 { margin: 0 0 6px; font-size: 1.55rem; }
+    header p { margin: 0; color: #dbeafe; }
+    main {
+      display: grid;
+      grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+      gap: 18px;
+      width: min(1120px, calc(100% - 32px));
+      margin: 22px auto;
+      align-items: start;
+    }
+    .column { display: grid; gap: 18px; }
+    section {
+      padding: 20px;
+      border: 1px solid #e1e7f0;
+      border-radius: 14px;
+      background: white;
+      box-shadow: 0 5px 18px #1e293b0a;
+    }
+    h2 { margin: 0 0 14px; font-size: 1.05rem; }
+    h3 { margin: 0; font-size: .95rem; }
+    p.hint { margin: -7px 0 14px; color: #64748b; font-size: .86rem; line-height: 1.45; }
+    label { display: block; margin: 11px 0 5px; color: #475569; font-size: .84rem; font-weight: 600; }
+    input, select, button {
+      width: 100%;
+      min-height: 40px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font: inherit;
+    }
+    input:focus, select:focus { outline: 3px solid #bfdbfe; border-color: #3b82f6; }
+    button {
+      margin-top: 12px;
+      border: 0;
+      color: white;
+      background: #2563eb;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:hover { background: #1d4ed8; }
+    button.secondary { color: #1e40af; background: #eff6ff; border: 1px solid #bfdbfe; }
+    button.secondary:hover { background: #dbeafe; }
+    button:disabled { opacity: .55; cursor: not-allowed; }
+    .row { display: flex; gap: 9px; align-items: center; }
+    .row > * { flex: 1; min-width: 0; }
+    .row button { width: auto; white-space: nowrap; }
+    .auth-forms { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    .auth-forms form + form { border-left: 1px solid #e2e8f0; padding-left: 18px; }
+    .chat-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .chat-head button { width: auto; margin: 0; }
+    #connection { color: #64748b; font-size: .84rem; }
+    #connection.connected { color: #15803d; }
+    #messages {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      height: 340px;
+      overflow-y: auto;
+      margin: 14px 0;
+      padding: 12px;
+      border: 1px solid #e2e8f0;
+      border-radius: 9px;
+      background: #f8fafc;
+    }
+    .message { max-width: 88%; padding: 9px 11px; border-radius: 10px; background: white; box-shadow: 0 1px 4px #0f172a10; overflow-wrap: anywhere; }
+    .message.mine { align-self: flex-end; background: #dbeafe; }
+    .message.system { align-self: center; color: #64748b; font-size: .78rem; background: transparent; box-shadow: none; }
+    .message strong { display: block; margin-bottom: 3px; font-size: .8rem; }
+    .message time { display: block; margin-top: 4px; color: #64748b; font-size: .72rem; }
+    #output {
+      max-height: 220px;
+      overflow: auto;
+      margin: 12px 0 0;
+      padding: 12px;
+      border-radius: 8px;
+      color: #dbeafe;
+      background: #0f172a;
+      font-size: .78rem;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    @media (max-width: 760px) {
+      main { grid-template-columns: 1fr; }
+      .auth-forms { grid-template-columns: 1fr; }
+      .auth-forms form + form { border-left: 0; border-top: 1px solid #e2e8f0; padding: 18px 0 0; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>GoChat · test de l’API</h1>
+    <p>Inscription, authentification, salons, historique et WebSocket — directement depuis votre navigateur.</p>
+  </header>
+  <main>
+    <div class="column">
+      <section>
+        <h2>1. Authentification</h2>
+        <p class="hint">Créez un compte ou connectez-vous. Le jeton reste en mémoire dans cette page.</p>
+        <div class="auth-forms">
+          <form id="register-form">
+            <h3>Créer un compte</h3>
+            <label for="register-username">Nom d’utilisateur</label>
+            <input id="register-username" name="username" autocomplete="username" required>
+            <label for="register-email">E-mail</label>
+            <input id="register-email" name="email" type="email" autocomplete="email" required>
+            <label for="register-password">Mot de passe</label>
+            <input id="register-password" name="password" type="password" autocomplete="new-password" minlength="8" required>
+            <button type="submit">S’inscrire</button>
+          </form>
+          <form id="login-form">
+            <h3>Se connecter</h3>
+            <label for="login-identifier">E-mail ou identifiant</label>
+            <input id="login-identifier" name="identifier" autocomplete="username" required>
+            <label for="login-password">Mot de passe</label>
+            <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+            <button type="submit">Connexion</button>
+          </form>
+        </div>
+      </section>
+      <section>
+        <h2>2. Salons</h2>
+        <form id="room-form">
+          <label for="room-name">Créer un salon</label>
+          <div class="row">
+            <input id="room-name" name="name" placeholder="ex. general" required disabled>
+            <button type="submit" disabled>Créer</button>
+          </div>
+        </form>
+        <label for="rooms">Salons disponibles</label>
+        <div class="row">
+          <select id="rooms" aria-label="Choisir un salon" disabled>
+            <option value="">Connectez-vous pour charger les salons</option>
+          </select>
+          <button id="refresh-rooms" class="secondary" type="button" disabled>Actualiser</button>
+        </div>
+      </section>
+    </div>
+    <div class="column">
+      <section>
+        <div class="chat-head">
+          <h2>3. Chat temps réel</h2>
+          <span id="connection">Déconnecté</span>
+        </div>
+        <p class="hint">Sélectionnez un salon, puis ouvrez la connexion WebSocket.</p>
+        <div class="row">
+          <button id="connect" type="button" disabled>Connecter</button>
+          <button id="disconnect" class="secondary" type="button" disabled>Déconnecter</button>
+          <button id="history" class="secondary" type="button" disabled>Charger l’historique</button>
+        </div>
+        <div id="messages" role="log" aria-live="polite">
+          <div class="message system">Les messages du salon apparaîtront ici.</div>
+        </div>
+        <form id="send-form" class="row">
+          <input id="message" name="content" placeholder="Écrire un message…" maxlength="2000" autocomplete="off" disabled required>
+          <button id="send" type="submit" disabled>Envoyer</button>
+        </form>
+      </section>
+      <section>
+        <h2>Réponse API</h2>
+        <p class="hint">La dernière réponse HTTP ou le dernier événement WebSocket s’affiche ici.</p>
+        <pre id="output" aria-live="polite">Prêt. Connectez-vous pour commencer.</pre>
+      </section>
+    </div>
+  </main>
+  <script>
+    (() => {
+      const apiBase = "/api/v1";
+      const output = document.querySelector("#output");
+      const roomSelect = document.querySelector("#rooms");
+      const messages = document.querySelector("#messages");
+      const connection = document.querySelector("#connection");
+      let token = "";
+      let socket = null;
+      let userID = "";
+
+      function show(value) {
+        output.textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
+      }
+
+      async function request(path, options = {}) {
+        const headers = new Headers(options.headers || {});
+        if (token) headers.set("Authorization", `Bearer ${token}`);
+        if (options.body) headers.set("Content-Type", "application/json");
+        const response = await fetch(`${apiBase}${path}`, { ...options, headers });
+        const body = await response.text();
+        let data = body;
+        if (body) {
+          try { data = JSON.parse(body); } catch { /* Display non-JSON responses as text. */ }
+        }
+        show({ status: response.status, response: data });
+        if (!response.ok) {
+          const detail = data && typeof data === "object" ? data.error || data.message : data;
+          throw new Error(detail || `Erreur HTTP ${response.status}`);
+        }
+        return data;
+      }
+
+      function setAuthControls(authenticated) {
+        roomSelect.disabled = !authenticated;
+        document.querySelector("#refresh-rooms").disabled = !authenticated;
+        document.querySelector("#room-name").disabled = !authenticated;
+        document.querySelector("#room-form button").disabled = !authenticated;
+        updateRoomControls();
+      }
+
+      function updateRoomControls() {
+        const hasRoom = Boolean(roomSelect.value);
+        document.querySelector("#connect").disabled = !token || !hasRoom || Boolean(socket);
+        document.querySelector("#disconnect").disabled = !socket;
+        document.querySelector("#history").disabled = !token || !hasRoom;
+        document.querySelector("#message").disabled = !socket || socket.readyState !== WebSocket.OPEN;
+        document.querySelector("#send").disabled = !socket || socket.readyState !== WebSocket.OPEN;
+      }
+
+      function addMessage(event, historical = false) {
+        const item = document.createElement("div");
+        item.className = "message";
+        if (event.type !== "message") {
+          item.classList.add("system");
+          item.textContent = event.type === "error"
+            ? `Erreur WebSocket : ${event.message}`
+            : JSON.stringify(event);
+        } else {
+          if (event.user_id === userID) item.classList.add("mine");
+          const author = document.createElement("strong");
+          author.textContent = event.username || "Utilisateur";
+          const content = document.createElement("span");
+          content.textContent = event.content;
+          item.append(author, content);
+          if (event.created_at) {
+            const time = document.createElement("time");
+            time.dateTime = event.created_at;
+            time.textContent = new Date(event.created_at).toLocaleString();
+            item.append(time);
+          }
+        }
+        if (!historical && messages.querySelector(".message.system")?.textContent.startsWith("Les messages")) {
+          messages.replaceChildren();
+        }
+        messages.append(item);
+        messages.scrollTop = messages.scrollHeight;
+      }
+
+      async function loadRooms() {
+        const rooms = await request("/rooms");
+        const previous = roomSelect.value;
+        roomSelect.replaceChildren(new Option("Choisir un salon…", ""));
+        for (const room of rooms || []) {
+          roomSelect.add(new Option(room.name, room.id));
+        }
+        if (rooms?.some((room) => room.id === previous)) roomSelect.value = previous;
+        if (!roomSelect.value && rooms?.length) roomSelect.value = rooms[0].id;
+        updateRoomControls();
+        if (roomSelect.value) await loadHistory();
+      }
+
+      async function loadHistory() {
+        const roomID = roomSelect.value;
+        if (!roomID || !token) return;
+        const result = await request(`/rooms/${encodeURIComponent(roomID)}/messages?limit=50`);
+        messages.replaceChildren();
+        const history = result.messages || [];
+        for (const message of history.reverse()) addMessage({ ...message, type: "message" }, true);
+        if (!history.length) addMessage({ type: "system", message: "Aucun message dans ce salon." }, true);
+      }
+
+      function disconnect() {
+        if (socket) {
+          const activeSocket = socket;
+          socket = null;
+          activeSocket.close();
+        }
+        connection.textContent = "Déconnecté";
+        connection.classList.remove("connected");
+        updateRoomControls();
+      }
+
+      document.querySelector("#register-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        try {
+          const result = await request("/auth/register", {
+            method: "POST",
+            body: JSON.stringify(Object.fromEntries(form))
+          });
+          show({ message: "Compte créé. Connectez-vous.", response: result });
+          event.currentTarget.reset();
+        } catch (error) {
+          show(`Inscription impossible : ${error.message}`);
+        }
+      });
+
+      document.querySelector("#login-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        try {
+          disconnect();
+          const result = await request("/auth/login", {
+            method: "POST",
+            body: JSON.stringify(Object.fromEntries(form))
+          });
+          token = result.token;
+          userID = result.user?.id || "";
+          setAuthControls(true);
+          event.currentTarget.reset();
+          await loadRooms();
+        } catch (error) {
+          show(`Connexion impossible : ${error.message}`);
+        }
+      });
+
+      document.querySelector("#room-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        try {
+          await request("/rooms", {
+            method: "POST",
+            body: JSON.stringify(Object.fromEntries(form))
+          });
+          event.currentTarget.reset();
+          await loadRooms();
+        } catch (error) {
+          show(`Création du salon impossible : ${error.message}`);
+        }
+      });
+
+      document.querySelector("#refresh-rooms").addEventListener("click", async () => {
+        try { await loadRooms(); } catch (error) { show(`Chargement des salons impossible : ${error.message}`); }
+      });
+
+      document.querySelector("#history").addEventListener("click", async () => {
+        try { await loadHistory(); } catch (error) { show(`Chargement de l’historique impossible : ${error.message}`); }
+      });
+
+      roomSelect.addEventListener("change", async () => {
+        disconnect();
+        messages.replaceChildren();
+        updateRoomControls();
+        try { await loadHistory(); } catch (error) { show(`Chargement de l’historique impossible : ${error.message}`); }
+      });
+
+      document.querySelector("#connect").addEventListener("click", () => {
+        const scheme = location.protocol === "https:" ? "wss:" : "ws:";
+        const url = new URL(`${scheme}//${location.host}/ws`);
+        url.searchParams.set("room_id", roomSelect.value);
+        url.searchParams.set("token", token);
+        socket = new WebSocket(url);
+        connection.textContent = "Connexion…";
+        updateRoomControls();
+        socket.addEventListener("open", () => {
+          connection.textContent = "Connecté";
+          connection.classList.add("connected");
+          updateRoomControls();
+          show("WebSocket connecté.");
+        });
+        socket.addEventListener("message", (event) => {
+          try {
+            const data = JSON.parse(event.data);
+            addMessage(data);
+            show(data);
+          } catch (error) {
+            show(`Événement WebSocket invalide : ${error.message}`);
+          }
+        });
+        socket.addEventListener("error", () => show("Erreur de connexion WebSocket."));
+        socket.addEventListener("close", (event) => {
+          if (socket?.readyState === WebSocket.CLOSED) socket = null;
+          connection.textContent = `Déconnecté (code ${event.code})`;
+          connection.classList.remove("connected");
+          updateRoomControls();
+        });
+      });
+
+      document.querySelector("#disconnect").addEventListener("click", disconnect);
+
+      document.querySelector("#send-form").addEventListener("submit", (event) => {
+        event.preventDefault();
+        const input = document.querySelector("#message");
+        const content = input.value.trim();
+        if (!content || !socket || socket.readyState !== WebSocket.OPEN) return;
+        socket.send(JSON.stringify({ content }));
+        input.value = "";
+        input.focus();
+      });
+    })();
+  </script>
+</body>
+</html>

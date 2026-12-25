@@ -93,6 +93,8 @@ make docker-down            # arrête et supprime les conteneurs
 
 ## API
 
+La page de test interactive est disponible à `http://localhost:8080/` (également `/test`). Elle permet de s'inscrire, se connecter, créer et lister des salons, consulter l'historique et échanger des messages WebSocket.
+
 Base : `http://localhost:8080`. Les routes protégées attendent l'en-tête `Authorization: Bearer <token>`.
 
 | Méthode | Route | Auth | Corps / paramètres | Réponse |

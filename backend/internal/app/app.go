@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"log/slog"
 	"net/http"
 	"time"
@@ -14,6 +15,7 @@ import (
 	"exemple.com/internal/message"
 	mw "exemple.com/internal/middleware"
 	"exemple.com/internal/room"
+	"exemple.com/internal/testui"
 	"exemple.com/internal/user"
 	"exemple.com/internal/ws"
 )
@@ -24,9 +26,13 @@ type App struct {
 	Tokens *auth.TokenManager
 }
 
-func New(pool *pgxpool.Pool, tokens *auth.TokenManager, logger *slog.Logger, corsOrigin string) *App {
+func New(pool *pgxpool.Pool, tokens *auth.TokenManager, logger *slog.Logger, corsOrigin string) (*App, error) {
 	if logger == nil {
 		logger = slog.Default()
+	}
+	testPage, err := testui.NewHandler()
+	if err != nil {
+		return nil, fmt.Errorf("create API test page: %w", err)
 	}
 
 	queries := db.New(pool)
@@ -57,6 +63,8 @@ func New(pool *pgxpool.Pool, tokens *auth.TokenManager, logger *slog.Logger, cor
 	router.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
+	router.Get("/", testPage.ServeHTTP)
+	router.Get("/test", testPage.ServeHTTP)
 
 	router.Route("/api/v1", func(r chi.Router) {
 		r.Route("/auth", func(r chi.Router) {
@@ -78,5 +86,5 @@ func New(pool *pgxpool.Pool, tokens *auth.TokenManager, logger *slog.Logger, cor
 		Router: router,
 		Hub:    hub,
 		Tokens: tokens,
-	}
+	}, nil
 }
