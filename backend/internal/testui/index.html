@@ -29,6 +29,9 @@
       margin: 22px auto;
       align-items: start;
     }
+    main.authenticated { grid-template-columns: 1fr; }
+    main.authenticated > .column:first-child { display: grid; }
+    main.authenticated #authentication { display: none; }
     .column { display: grid; gap: 18px; }
     section {
       padding: 20px;
@@ -116,7 +119,7 @@
   </header>
   <main>
     <div class="column">
-      <section>
+      <section id="authentication">
         <h2>1. Authentification</h2>
         <p class="hint">Connectez-vous ou créez un compte depuis une page dédiée.</p>
         <div class="auth-links">
@@ -179,6 +182,18 @@
       let token = sessionStorage.getItem("gochat-token") || "";
       let socket = null;
       let userID = sessionStorage.getItem("gochat-user-id") || "";
+
+      function updateAuthenticationVisibility() {
+        const authentication = document.querySelector("#authentication");
+        if (!authentication) return;
+        if (token) {
+          authentication.hidden = true;
+          document.querySelector("main").classList.add("authenticated");
+        } else {
+          authentication.hidden = false;
+          document.querySelector("main").classList.remove("authenticated");
+        }
+      }
 
       function show(value) {
         output.textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
@@ -357,6 +372,7 @@
         input.focus();
       });
 
+      updateAuthenticationVisibility();
       if (token) {
         setAuthControls(true);
         loadRooms().catch((error) => show(`Chargement des salons impossible : ${error.message}`));
