@@ -65,8 +65,10 @@
     .row { display: flex; gap: 9px; align-items: center; }
     .row > * { flex: 1; min-width: 0; }
     .row button { width: auto; white-space: nowrap; }
-    .auth-forms { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-    .auth-forms form + form { border-left: 1px solid #e2e8f0; padding-left: 18px; }
+    .auth-links { display: flex; gap: 10px; }
+    .auth-links a { flex: 1; display: block; padding: 10px; border-radius: 8px; color: white; background: #2563eb; font-weight: 700; text-align: center; text-decoration: none; }
+    .auth-links a:hover { background: #1d4ed8; }
+    .auth-links a.secondary { color: #1e40af; background: #eff6ff; border: 1px solid #bfdbfe; }
     .chat-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
     .chat-head button { width: auto; margin: 0; }
     #connection { color: #64748b; font-size: .84rem; }
@@ -102,8 +104,7 @@
     }
     @media (max-width: 760px) {
       main { grid-template-columns: 1fr; }
-      .auth-forms { grid-template-columns: 1fr; }
-      .auth-forms form + form { border-left: 0; border-top: 1px solid #e2e8f0; padding: 18px 0 0; }
+      .auth-links { flex-direction: column; }
     }
   </style>
 </head>
@@ -117,26 +118,10 @@
     <div class="column">
       <section>
         <h2>1. Authentification</h2>
-        <p class="hint">Créez un compte ou connectez-vous. Le jeton reste en mémoire dans cette page.</p>
-        <div class="auth-forms">
-          <form id="register-form">
-            <h3>Créer un compte</h3>
-            <label for="register-username">Nom d’utilisateur</label>
-            <input id="register-username" name="username" autocomplete="username" required>
-            <label for="register-email">E-mail</label>
-            <input id="register-email" name="email" type="email" autocomplete="email" required>
-            <label for="register-password">Mot de passe</label>
-            <input id="register-password" name="password" type="password" autocomplete="new-password" minlength="8" required>
-            <button type="submit">S’inscrire</button>
-          </form>
-          <form id="login-form">
-            <h3>Se connecter</h3>
-            <label for="login-identifier">E-mail ou identifiant</label>
-            <input id="login-identifier" name="identifier" autocomplete="username" required>
-            <label for="login-password">Mot de passe</label>
-            <input id="login-password" name="password" type="password" autocomplete="current-password" required>
-            <button type="submit">Connexion</button>
-          </form>
+        <p class="hint">Connectez-vous ou créez un compte depuis une page dédiée.</p>
+        <div class="auth-links">
+          <a href="/login">Connexion</a>
+          <a class="secondary" href="/register">Créer un compte</a>
         </div>
       </section>
       <section>
@@ -191,9 +176,9 @@
       const roomSelect = document.querySelector("#rooms");
       const messages = document.querySelector("#messages");
       const connection = document.querySelector("#connection");
-      let token = "";
+      let token = sessionStorage.getItem("gochat-token") || "";
       let socket = null;
-      let userID = "";
+      let userID = sessionStorage.getItem("gochat-user-id") || "";
 
       function show(value) {
         output.textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
@@ -297,42 +282,6 @@
         updateRoomControls();
       }
 
-      document.querySelector("#register-form").addEventListener("submit", async (event) => {
-        event.preventDefault();
-        const formElement = event.currentTarget;
-        const form = new FormData(formElement);
-        try {
-          const result = await request("/auth/register", {
-            method: "POST",
-            body: JSON.stringify(Object.fromEntries(form))
-          });
-          show({ message: "Compte créé. Connectez-vous.", response: result });
-          formElement.reset();
-        } catch (error) {
-          show(`Inscription impossible : ${error.message}`);
-        }
-      });
-
-      document.querySelector("#login-form").addEventListener("submit", async (event) => {
-        event.preventDefault();
-        const formElement = event.currentTarget;
-        const form = new FormData(formElement);
-        try {
-          disconnect();
-          const result = await request("/auth/login", {
-            method: "POST",
-            body: JSON.stringify(Object.fromEntries(form))
-          });
-          token = result.token;
-          userID = result.user?.id || "";
-          setAuthControls(true);
-          formElement.reset();
-          await loadRooms();
-        } catch (error) {
-          show(`Connexion impossible : ${error.message}`);
-        }
-      });
-
       document.querySelector("#room-form").addEventListener("submit", async (event) => {
         event.preventDefault();
         const formElement = event.currentTarget;
@@ -407,6 +356,11 @@
         input.value = "";
         input.focus();
       });
+
+      if (token) {
+        setAuthControls(true);
+        loadRooms().catch((error) => show(`Chargement des salons impossible : ${error.message}`));
+      }
     })();
   </script>
 </body>

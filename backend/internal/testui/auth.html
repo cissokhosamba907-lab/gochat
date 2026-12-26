@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Title}}</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #172033;
+      background: #f3f6fb;
+      font-synthesis: none;
+    }
+    * { box-sizing: border-box; }
+    body { min-height: 100vh; margin: 0; display: grid; place-items: center; padding: 24px; }
+    main { width: min(420px, 100%); padding: 28px; border: 1px solid #e1e7f0; border-radius: 14px; background: white; box-shadow: 0 5px 18px #1e293b0a; }
+    h1 { margin: 0 0 8px; font-size: 1.45rem; }
+    p { color: #64748b; line-height: 1.5; }
+    label { display: block; margin: 14px 0 5px; color: #475569; font-size: .9rem; font-weight: 600; }
+    input, button { width: 100%; min-height: 42px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 9px 11px; font: inherit; }
+    input:focus { outline: 3px solid #bfdbfe; border-color: #3b82f6; }
+    button { margin-top: 18px; border: 0; color: white; background: #2563eb; font-weight: 700; cursor: pointer; }
+    button:hover { background: #1d4ed8; }
+    button:disabled { opacity: .55; cursor: wait; }
+    #status { min-height: 1.5em; margin: 14px 0 0; overflow-wrap: anywhere; }
+    #status.error { color: #b91c1c; }
+    #status.success { color: #15803d; }
+    .links { margin-bottom: 0; font-size: .9rem; }
+    a { color: #1d4ed8; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>{{if .Register}}Créer un compte{{else}}Se connecter{{end}}</h1>
+    <p>{{if .Register}}Inscrivez-vous pour accéder aux salons et au chat GoChat.{{else}}Connectez-vous pour accéder à vos salons et à vos messages.{{end}}</p>
+    <form id="auth-form">
+      {{if .Register}}
+      <label for="username">Nom d’utilisateur</label>
+      <input id="username" name="username" autocomplete="username" minlength="3" maxlength="32" pattern="[a-zA-Z0-9_]+" required>
+      <label for="email">E-mail</label>
+      <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
+      {{else}}
+      <label for="identifier">E-mail ou identifiant</label>
+      <input id="identifier" name="identifier" autocomplete="username" required>
+      {{end}}
+      <label for="password">Mot de passe</label>
+      <input id="password" name="password" type="password" autocomplete="{{if .Register}}new-password{{else}}current-password{{end}}" {{if .Register}}minlength="8" maxlength="72"{{end}} required>
+      <button type="submit">{{if .Register}}S’inscrire{{else}}Connexion{{end}}</button>
+    </form>
+    <p id="status" role="status" aria-live="polite"></p>
+    <p class="links">{{if .Register}}Vous avez déjà un compte ? <a href="/login">Se connecter</a>{{else}}Pas encore de compte ? <a href="/register">S’inscrire</a>{{end}}</p>
+    <p class="links"><a href="/">Retour au chat</a></p>
+  </main>
+  <script>
+    (() => {
+      const form = document.querySelector("#auth-form");
+      const status = document.querySelector("#status");
+      const submitButton = form.querySelector('button[type="submit"]');
+      const isRegister = {{.Register}};
+
+      if (!isRegister) {
+        const email = new URLSearchParams(location.search).get("email");
+        if (email) form.elements.identifier.value = email;
+      }
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        submitButton.disabled = true;
+        status.className = "";
+        status.textContent = "Veuillez patienter…";
+        try {
+          const response = await fetch(`/api/v1/auth/${isRegister ? "register" : "login"}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(Object.fromEntries(new FormData(form)))
+          });
+          const result = await response.json();
+          if (!response.ok) {
+            throw new Error(result.error || result.message || `Erreur HTTP ${response.status}`);
+          }
+
+          if (isRegister) {
+            const email = form.elements.email.value;
+            form.reset();
+            status.className = "success";
+            status.textContent = "Compte créé. Vous pouvez maintenant vous connecter.";
+            const loginLink = document.createElement("a");
+            loginLink.href = `/login?email=${encodeURIComponent(email)}`;
+            loginLink.textContent = "Se connecter";
+            status.append(" ", loginLink);
+            return;
+          }
+
+          sessionStorage.setItem("gochat-token", result.token);
+          sessionStorage.setItem("gochat-user-id", result.user?.id || "");
+          location.assign("/");
+        } catch (error) {
+          status.className = "error";
+          status.textContent = `${isRegister ? "Inscription impossible" : "Connexion impossible"} : ${error.message}`;
+        } finally {
+          submitButton.disabled = false;
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

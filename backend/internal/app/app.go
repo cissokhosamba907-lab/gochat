@@ -36,6 +36,14 @@ func New(pool *pgxpool.Pool, tokens *auth.TokenManager, logger *slog.Logger, cor
 	if err != nil {
 		return nil, fmt.Errorf("create API test page: %w", err)
 	}
+	loginPage, err := testui.NewLoginHandler()
+	if err != nil {
+		return nil, fmt.Errorf("create login page: %w", err)
+	}
+	registerPage, err := testui.NewRegisterHandler()
+	if err != nil {
+		return nil, fmt.Errorf("create registration page: %w", err)
+	}
 	adminPage, err := pages.NewAdminHandler()
 	if err != nil {
 		return nil, fmt.Errorf("create admin dashboard page: %w", err)
@@ -78,6 +86,8 @@ func New(pool *pgxpool.Pool, tokens *auth.TokenManager, logger *slog.Logger, cor
 	})
 	router.Get("/", testPage.ServeHTTP)
 	router.Get("/test", testPage.ServeHTTP)
+	router.Get("/login", loginPage.ServeHTTP)
+	router.Get("/register", registerPage.ServeHTTP)
 	router.Get("/admin", adminPage.ServeHTTP)
 	router.Get("/docs", docsPage.ServeHTTP)
 
